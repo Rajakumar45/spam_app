@@ -65,10 +65,37 @@ spam_app/
 └── run_app.sh             # Launcher (Mac / Linux)
 ```
 
-## Model
-Text Vectorization (5,000 words, 50 tokens) → Embedding (32, padding masked) → LSTM (64) → Dropout (0.3) → Dense (sigmoid)
-- Optimizer: Adam · Loss: Binary cross-entropy · Early stopping on validation loss
-- 80/20 train/test split · Test accuracy ≈ 98%
+## Architecture
+
+### System Pipeline
+```mermaid
+flowchart LR
+    A["Raw SMS / Text<br/>(tf.string)"] --> B["TextVectorization<br/>max_tokens=5,000<br/>seq_len=50"]
+    B --> C["Embedding<br/>5,000 → 32 dims<br/>mask_zero=True"]
+    C --> D["LSTM<br/>64 units"]
+    D --> E["Dropout<br/>rate=0.3"]
+    E --> F["Dense<br/>1 unit, Sigmoid"]
+    F --> G{"Spam Probability<br/>> 0.5 ?"}
+    G -- Yes --> H["🚫 SPAM"]
+    G -- No --> I["✅ SAFE (Ham)"]
+```
+
+### Model Layers (`train_model.py`)
+| Layer | Output Shape | Configuration | Purpose |
+|---|---|---|---|
+| **Input** | `(None, 1)` | `dtype=tf.string` | Accepts raw SMS/text string directly |
+| **TextVectorization** | `(None, 50)` | `max_tokens=5000`, `output_sequence_length=50` | Tokenizes text into top 5,000 vocabulary indices, padded/truncated to 50 tokens |
+| **Embedding** | `(None, 50, 32)` | `input_dim=5000`, `output_dim=32`, `mask_zero=True` | Maps each token ID to a 32-dim dense vector while masking padding tokens |
+| **LSTM** | `(None, 64)` | `units=64` | Learns sequential word context and long-range dependencies |
+| **Dropout** | `(None, 64)` | `rate=0.3` | Randomly drops 30% of activations during training to prevent overfitting |
+| **Dense** | `(None, 1)` | `activation="sigmoid"` | Outputs spam probability in `[0, 1]` |
+
+### Training Configuration
+- **Dataset:** UCI SMS Spam Collection (`data/spam.tsv`, 5,572 messages)
+- **Split:** 80% train / 20% test (stratified), with 10% of training data used for validation
+- **Optimizer & Loss:** `Adam` · `binary_crossentropy` · `batch_size=32`
+- **Early Stopping:** Up to `10` epochs, monitoring `val_loss` (`patience=2`, `restore_best_weights=True`)
+- **Evaluation:** Test accuracy ≈ 98% (saved to `model/metrics.json` and `model/history.json`)
 
 To retrain the model, run `python train_model.py`, or delete the files in the `model` folder.
 
