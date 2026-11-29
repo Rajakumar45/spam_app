@@ -1,0 +1,17 @@
+# Python virtual environment (created by run_app)
+venv/
+
+# Trained model files (recreated automatically on first run)
+model/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Mac / Windows system files
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/
+.idea/
