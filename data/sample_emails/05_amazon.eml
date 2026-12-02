@@ -1,0 +1,16 @@
+From: Amazon.in <shipment-tracking@amazon.in>
+To: rajakumar524P@gmail.com
+Subject: Your Amazon.in order has shipped
+Date: Tue, 01 Dec 2026 15:17:00 +0530
+Authentication-Results: mx.google.com; dkim=pass header.i=@amazon.in;
+ spf=pass; dmarc=pass (p=QUARANTINE) header.from=amazon.in
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Hello Raja,
+
+Your order of boAt Airdopes 141 has been shipped and will be delivered by Thu=
+rsday, 3 December.
+Track your package in Your Orders. Get 10% cashback on your next order with A=
+mazon Pay.

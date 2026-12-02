@@ -7,9 +7,11 @@ It runs completely on your own computer and opens in your browser.
 ![Check a message](screenshots/app_check_message.png)
 ![Model performance](screenshots/app_performance.png)
 ![Check many messages](screenshots/app_batch_csv.png)
+![Check my email](screenshots/app_email.png)
 
 ## Features
 - **Check a Message:** type or paste any message and get SPAM / SAFE with a confidence score
+- **Check My Email:** reads your latest Gmail / Yahoo / Zoho emails (read-only) and marks each one SPAM, CHECK or SAFE; can keep checking every minute and notify you about new emails
 - **Check Many (CSV):** upload a CSV of messages, classify all of them, and download the results
 - **Model Performance:** accuracy and loss graphs, confusion matrix, precision / recall / F1
 
@@ -58,6 +60,11 @@ spam_app/
 ├── app.py                 # Web interface (Streamlit)
 ├── train_model.py         # Loads data, trains the LSTM, saves the model and metrics
 ├── data/spam.tsv          # SMS Spam Collection dataset (5,572 messages)
+├── data/emails.csv.gz     # Enron-Spam email dataset (30,422 emails, compressed)
+├── data/sample_emails/    # 8 example emails for the offline demo
+├── train_email_model.py   # Trains the email LSTM model
+├── email_checker.py       # Reads emails over IMAP, sender verification, decisions
+├── email_tab.py           # "Check My Email" tab of the app
 ├── model/                 # Trained model is saved here (created on first run)
 ├── sample_messages.csv    # Example file for the "Check Many" tab
 ├── requirements.txt       # Python libraries
@@ -65,37 +72,39 @@ spam_app/
 └── run_app.sh             # Launcher (Mac / Linux)
 ```
 
-## Architecture
+## Email checking (Check My Email tab)
+1. Turn on **2-Step Verification** in your Google account, then create an **App Password** at
+   https://myaccount.google.com/apppasswords (name it "Spam Detector").
+2. Open the **📧 Check My Email** tab, enter your Gmail address and the 16-letter App Password, click **Check emails**.
+3. Turn on **🔔 Keep checking for new emails every minute** and leave the page open. New emails pop up in the
+   app and, on a Mac, as a desktop notification.
 
-### System Pipeline
-```mermaid
-flowchart LR
-    A["Raw SMS / Text<br/>(tf.string)"] --> B["TextVectorization<br/>max_tokens=5,000<br/>seq_len=50"]
-    B --> C["Embedding<br/>5,000 → 32 dims<br/>mask_zero=True"]
-    C --> D["LSTM<br/>64 units"]
-    D --> E["Dropout<br/>rate=0.3"]
-    E --> F["Dense<br/>1 unit, Sigmoid"]
-    F --> G{"Spam Probability<br/>> 0.5 ?"}
-    G -- Yes --> H["🚫 SPAM"]
-    G -- No --> I["✅ SAFE (Ham)"]
-```
+- The first time you open this tab, the email model is trained (3–5 minutes, one time only).
+- Emails are opened **read-only**: nothing is moved, deleted or marked as read.
+- No internet? Choose **Sample emails (offline demo)** to see 8 built-in example emails.
+- If Gmail says IMAP is disabled: Gmail → Settings → *Forwarding and POP/IMAP* → enable IMAP.
+- Optional: to avoid typing the details every time, create `.streamlit/secrets.toml` with
+  ```
+  EMAIL_ADDRESS = "yourname@gmail.com"
+  EMAIL_APP_PASSWORD = "abcd efgh ijkl mnop"
+  ```
+  This file stores the password in plain text on your computer. It is listed in `.gitignore`, so it is never uploaded to GitHub.
 
-### Model Layers (`train_model.py`)
-| Layer | Output Shape | Configuration | Purpose |
-|---|---|---|---|
-| **Input** | `(None, 1)` | `dtype=tf.string` | Accepts raw SMS/text string directly |
-| **TextVectorization** | `(None, 50)` | `max_tokens=5000`, `output_sequence_length=50` | Tokenizes text into top 5,000 vocabulary indices, padded/truncated to 50 tokens |
-| **Embedding** | `(None, 50, 32)` | `input_dim=5000`, `output_dim=32`, `mask_zero=True` | Maps each token ID to a 32-dim dense vector while masking padding tokens |
-| **LSTM** | `(None, 64)` | `units=64` | Learns sequential word context and long-range dependencies |
-| **Dropout** | `(None, 64)` | `rate=0.3` | Randomly drops 30% of activations during training to prevent overfitting |
-| **Dense** | `(None, 1)` | `activation="sigmoid"` | Outputs spam probability in `[0, 1]` |
+**How the result is decided**
+| Result | Meaning |
+|---|---|
+| 🚫 SPAM | The LSTM model says spam **and** the sender is not verified |
+| ⚠️ CHECK | Spam-like text, but the sender is verified (DMARC/DKIM), e.g. really from amazon.in – usually a promotion or notification |
+| ✅ SAFE | The model says normal, or you clicked *Trust this sender* |
 
-### Training Configuration
-- **Dataset:** UCI SMS Spam Collection (`data/spam.tsv`, 5,572 messages)
-- **Split:** 80% train / 20% test (stratified), with 10% of training data used for validation
-- **Optimizer & Loss:** `Adam` · `binary_crossentropy` · `batch_size=32`
-- **Early Stopping:** Up to `10` epochs, monitoring `val_loss` (`patience=2`, `restore_best_weights=True`)
-- **Evaluation:** Test accuracy ≈ 98% (saved to `model/metrics.json` and `model/history.json`)
+The email model is a second LSTM trained on the **Enron-Spam** dataset (30,422 unique emails, 1999–2005),
+test accuracy ≈ 98.7%. Because those emails are old, modern automated emails (OTPs, order updates, social
+notifications) often look spam-like to the model; sender verification and trusted senders handle this.
+
+## Model
+Text Vectorization (5,000 words, 50 tokens) → Embedding (32, padding masked) → LSTM (64) → Dropout (0.3) → Dense (sigmoid)
+- Optimizer: Adam · Loss: Binary cross-entropy · Early stopping on validation loss
+- 80/20 train/test split · Test accuracy ≈ 98%
 
 To retrain the model, run `python train_model.py`, or delete the files in the `model` folder.
 

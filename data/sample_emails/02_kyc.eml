@@ -1,0 +1,16 @@
+From: SBI Alerts <alerts@sbi-kyc-update.co>
+To: rajakumar524P@gmail.com
+Subject: Your KYC has expired - account will be blocked today
+Date: Tue, 01 Dec 2026 17:08:00 +0530
+Authentication-Results: mx.google.com; dmarc=fail (p=NONE)
+ header.from=sbi-kyc-update.co; spf=softfail
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Dear Customer,
+
+Your SBI account KYC has expired. Your account will be BLOCKED today.
+Update your PAN and KYC details immediately: http://sbi-kyc-update.co/verify
+
+Ignore this message and your account will be suspended.
