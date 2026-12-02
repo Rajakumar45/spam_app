@@ -15,6 +15,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "model", "spam_model.keras")
 METRICS_PATH = os.path.join(BASE_DIR, "model", "metrics.json")
 HISTORY_PATH = os.path.join(BASE_DIR, "model", "history.json")
+EMAIL_MODEL_PATH = os.path.join(BASE_DIR, "model", "email_model.keras")
+EMAIL_METRICS_PATH = os.path.join(BASE_DIR, "model", "email_metrics.json")
 
 st.set_page_config(page_title="Spam Detector | LSTM", page_icon="🛡️", layout="wide")
 
@@ -48,6 +50,15 @@ def load_model():
         from train_model import train
         train()
     return tf.keras.models.load_model(MODEL_PATH)
+
+
+@st.cache_resource(show_spinner=False)
+def load_email_model():
+    import tensorflow as tf
+    if not os.path.exists(EMAIL_MODEL_PATH):
+        from train_email_model import train as train_email
+        train_email()
+    return tf.keras.models.load_model(EMAIL_MODEL_PATH)
 
 
 def load_json(path):
@@ -97,7 +108,8 @@ with st.sidebar:
     st.divider()
     st.caption("7th Semester Assignment · Raja Kumar · B.E. CSE (AI & ML)")
 
-tab1, tab2, tab3 = st.tabs(["🔍 Check a Message", "📁 Check Many (CSV)", "📈 Model Performance"])
+tab1, tab_mail, tab2, tab3 = st.tabs(["🔍 Check a Message", "📧 Check My Email", "📁 Check Many (CSV)",
+                                      "📈 Model Performance"])
 
 # ---------- Tab 1: single message ----------
 SAMPLES = {
@@ -114,13 +126,13 @@ with tab1:
     st.write("**Try a sample message:**")
     cols = st.columns(len(SAMPLES))
     for col, (label, text) in zip(cols, SAMPLES.items()):
-        if col.button(label, use_container_width=True):
+        if col.button(label, width="stretch"):
             st.session_state.msg = text
 
     message = st.text_area("Or type / paste your own message:", key="msg", height=120,
                            placeholder="e.g. You have won a free holiday! Text WIN to 80086")
 
-    if st.button("Check Message", type="primary", use_container_width=True):
+    if st.button("Check Message", type="primary", width="stretch"):
         if not message.strip():
             st.warning("Please type a message first.")
         else:
@@ -138,6 +150,11 @@ with tab1:
   <div class="bar"><div style="width:{conf * 100:.1f}%; background:{color};"></div></div>
   <p><b>Confidence: {conf * 100:.1f}%</b> &nbsp;·&nbsp; Spam probability: {prob * 100:.1f}%</p>
 </div>""", unsafe_allow_html=True)
+
+# ---------- Email tab ----------
+with tab_mail:
+    from email_tab import render_email_tab
+    render_email_tab(load_email_model, predict, EMAIL_MODEL_PATH, EMAIL_METRICS_PATH)
 
 # ---------- Tab 2: batch CSV ----------
 with tab2:
@@ -162,7 +179,7 @@ with tab2:
                 c1.metric("Total messages", len(df))
                 c2.metric("Spam", n_spam)
                 c3.metric("Safe", len(df) - n_spam)
-                st.dataframe(df, use_container_width=True, hide_index=True)
+                st.dataframe(df, width="stretch", hide_index=True)
                 st.download_button("⬇️ Download results", df.to_csv(index=False).encode(),
                                    "spam_results.csv", "text/csv")
 
