@@ -13,3 +13,6 @@ Thumbs.db
 # Editor settings
 .vscode/
 .idea/
+# Personal email settings - never upload these
+.streamlit/secrets.toml
+trusted_senders.txt
