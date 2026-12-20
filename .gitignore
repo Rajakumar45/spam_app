@@ -1,8 +1,6 @@
 # Python virtual environment (created by run_app)
 venv/
 
-# Trained model files (recreated automatically on first run)
-model/
 
 # Python cache
 __pycache__/
