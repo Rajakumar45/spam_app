@@ -17,6 +17,24 @@ ICON = {"SAFE": "✅", "CHECK": "⚠️", "SPAM": "🚫"}
 LABEL = {"SAFE": "SAFE", "CHECK": "CHECK", "SPAM": "SPAM"}
 POLL_SECONDS = 60
 
+# On Streamlit Community Cloud the app runs from /mount/src. A public website must not
+# ask visitors for their email passwords, so the live version only shows the sample emails.
+PUBLIC_DEMO = (os.path.dirname(os.path.abspath(__file__)).startswith("/mount/src")
+               or os.environ.get("PUBLIC_DEMO", "").lower() in ("1", "true", "yes"))
+
+
+def _get_trusted():
+    if PUBLIC_DEMO:  # keep each visitor's list separate on the public website
+        return set(st.session_state.setdefault("mail_trusted", set()))
+    return ec.load_trusted()
+
+
+def _set_trusted(trusted):
+    if PUBLIC_DEMO:
+        st.session_state["mail_trusted"] = set(trusted)
+    else:
+        ec.save_trusted(trusted)
+
 
 def _md_escape(text):
     """Stop email text from being treated as markdown in labels."""
@@ -34,7 +52,7 @@ def _classify(model, predict, mails):
     if not mails:
         return mails
     probs = predict(model, [m["model_text"] for m in mails])
-    trusted = ec.load_trusted()
+    trusted = _get_trusted()
     for m, p in zip(mails, probs):
         m["prob"] = float(p)
         m["result"], m["reason"] = ec.decide(float(p), m, trusted)
@@ -42,7 +60,7 @@ def _classify(model, predict, mails):
 
 
 def _redecide(mails):
-    trusted = ec.load_trusted()
+    trusted = _get_trusted()
     for m in mails:
         m["result"], m["reason"] = ec.decide(m["prob"], m, trusted)
 
@@ -74,8 +92,14 @@ def render_email_tab(load_email_model, predict, model_path, metrics_path):
     st.write("Reads your latest emails **(read-only: nothing is moved, deleted or marked as read)** "
              "and tells you which ones look like spam.")
 
-    source = st.radio("Emails to check", ["My email account", "Sample emails (offline demo)"],
-                      horizontal=True, key="mail_source_choice")
+    if PUBLIC_DEMO:
+        st.info("**Online demo:** this public version uses 8 built-in sample emails. To check your own "
+                "inbox, run the app on your own computer (see the GitHub README). Your email password "
+                "then stays on your computer.")
+        source = "Sample emails (offline demo)"
+    else:
+        source = st.radio("Emails to check", ["My email account", "Sample emails (offline demo)"],
+                          horizontal=True, key="mail_source_choice")
 
     creds = None
     if source == "My email account":
@@ -178,7 +202,7 @@ def render_email_tab(load_email_model, predict, model_path, metrics_path):
 
         st.markdown("**Details** (spam and check emails first)")
         order = {"SPAM": 0, "CHECK": 1, "SAFE": 2}
-        trusted = ec.load_trusted()
+        trusted = _get_trusted()
         for i, m in enumerate(sorted(mails, key=lambda x: order[x["result"]])):
             title = f"{ICON[m['result']]} {m['result']} · {m['subject'][:70]} — {m['from_name'][:40]}"
             with st.expander(_md_escape(title)):
@@ -190,11 +214,11 @@ def render_email_tab(load_email_model, predict, model_path, metrics_path):
                     st.caption("Do not click links, reply, or share OTPs, passwords or bank details.")
                 if m["from_addr"] and m["from_addr"] not in trusted:
                     if st.button(f"Trust this sender ({m['from_addr']})", key=f"trust_{i}_{m['uid']}"):
-                        ec.save_trusted(trusted | {m["from_addr"]})
+                        _set_trusted(trusted | {m["from_addr"]})
                         st.rerun()
                 elif m["from_addr"] in trusted:
                     if st.button("Remove from trusted senders", key=f"untrust_{i}_{m['uid']}"):
-                        ec.save_trusted(trusted - {m["from_addr"]})
+                        _set_trusted(trusted - {m["from_addr"]})
                         st.rerun()
 
     st.fragment(run_every=POLL_SECONDS if (auto and creds) else None)(results_area)()
