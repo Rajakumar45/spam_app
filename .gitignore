@@ -16,3 +16,6 @@ Thumbs.db
 # Personal email settings - never upload these
 .streamlit/secrets.toml
 trusted_senders.txt
+
+# Local tool settings
+.claude/
